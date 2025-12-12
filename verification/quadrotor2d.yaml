@@ -8,7 +8,7 @@ model:
     Customized(
       "models/control.py", "ModelControl",
       dynamics="quadrotor2d", controller_width=8, controller_depth=2,
-      lyapunov_eps=1e-8, lyapunov_R_rows=6, verification=True,
+      lyapunov_R_rows=6, verification=True,
     )
   input_shape: [-1, 6]
 attack:

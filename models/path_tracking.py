@@ -2,7 +2,7 @@ import torch
 
 
 class PathTrackingDynamics:
-    def __init__(self, speed: float, length: float, radius: float, max_u: float = 0.84):
+    def __init__(self, speed: float = 0.2, length: float = 1.0, radius: float = 10.0, max_u: float = 0.84):
         self.nx = 2
         self.nu = 1
         self.speed = speed

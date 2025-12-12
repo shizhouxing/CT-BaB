@@ -1,5 +1,4 @@
 import torch
-from auto_LiRPA import BoundedTensor, PerturbationLpNorm
 
 
 class PGD:
@@ -23,10 +22,8 @@ class PGD:
             p.requires_grad_(False)
 
         batch_size = x_L.shape[0]
-        x_L_ = x_L.unsqueeze(1).unsqueeze(1).expand(
-            batch_size, self.restarts, adv_dim, -1)
-        x_U_ = x_U.unsqueeze(1).unsqueeze(1).expand(
-            batch_size, self.restarts, adv_dim, -1)
+        x_L_ = x_L.unsqueeze(1).unsqueeze(1).expand(batch_size, self.restarts, adv_dim, -1)
+        x_U_ = x_U.unsqueeze(1).unsqueeze(1).expand(batch_size, self.restarts, adv_dim, -1)
         x = (x_L_ + torch.rand_like(x_L_) * (x_U_ - x_L_)).requires_grad_()
         alpha = (x_U_ - x_L_) / 2 * self.alpha
 

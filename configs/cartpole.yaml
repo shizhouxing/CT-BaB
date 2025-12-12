@@ -1,0 +1,11 @@
+dynamics: cartpole
+
+lower_limit: [-1, -1, -1, -1]
+upper_limit: [1, 1, 1, 1]
+max_init_size: 0.2
+
+controller_depth: 2
+controller_width: 8
+lyapunov_R_rows: 6
+
+rho_ratio: 0.1

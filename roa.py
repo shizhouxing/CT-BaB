@@ -1,14 +1,10 @@
 import torch
 import torch.nn as nn
 import argparse
-import yaml
-import os
-from tqdm import tqdm
 
 
 def eval_roa(V, lower_limit, upper_limit, hole_lower, hole_upper, rho,
-             sample_batch_size=int(1e7), sample_batches=1000, num_ticks=20,
-             scale_input=1.0, scale_decay=0.95, scale_iters=100):
+             num_ticks=20, scale_input=1.0, scale_decay=0.95, scale_iters=100):
     lower_limit = lower_limit.cuda()
     upper_limit = upper_limit.cuda()
     hole_lower = hole_lower.cuda()
@@ -18,7 +14,6 @@ def eval_roa(V, lower_limit, upper_limit, hole_lower, hole_upper, rho,
     roa_scaled = torch.tensor(0., device='cuda')
     scale = 1.0
     for t in range(scale_iters):
-        cnt_inside = cnt_all = 0
         ticks = [
             torch.linspace(lower_limit[i], upper_limit[i], num_ticks, device='cuda')
             for i in range(lower_limit.shape[-1])
@@ -38,7 +33,7 @@ def eval_roa(V, lower_limit, upper_limit, hole_lower, hole_upper, rho,
         if inside == 1.0:
             break
 
-    print('ROA:', 'scaled', roa_scaled, 'real', roa)
+    print('ROA:', 'scaled', roa_scaled.item(), 'real', roa.item())
 
     return roa
 
@@ -62,19 +57,22 @@ def eval_roa_yang(model):
     num_ticks = 20
     if model.endswith('quadrotor2d_state_feedback.pth'):
         lyapunov = NeuralNetworkQuadraticLyapunov(
-            x_dim=6, goal_state=torch.zeros(6).cuda(),
-            R_rows=6, eps=0.01)
+            x_dim=6, goal_state=torch.zeros(6).cuda(), R_rows=6, eps=0.01)
         rho = 1.3392
         upper_limit = torch.tensor([0.75, 0.75, 1.57, 4, 4, 3])
     elif model.endswith('quadrotor2d_output_feedback.pth'):
         lyapunov = NeuralNetworkQuadraticLyapunov(
-            x_dim=8, goal_state=torch.zeros(8).cuda(),
-            R_rows=8, eps=0.01)
+            x_dim=8, goal_state=torch.zeros(8).cuda(), R_rows=8, eps=0.01)
         rho = 0.045
         upper_limit = torch.tensor([
             0.1, 0.6283185307179586, 0.2, 0.6283185307179586,
             0.05, 0.3141592653589793, 0.1, 0.3141592653589793])
         num_ticks = 10
+    elif model.endswith('pendulum_output_feedback.pth'):
+        lyapunov = NeuralNetworkQuadraticLyapunov(
+            x_dim=4, goal_state=torch.zeros(4).cuda(), R_rows=4, eps=0.01)
+        rho = 0.07
+        upper_limit = torch.tensor([2.19911486, 2.19911486, 0.54977871, 0.54977871])
     elif (model.endswith('pendulum_state_feedback.pth')
           or model.endswith('pendulum_state_feedback_small_torque.pth')):
         # kappa=0.001
@@ -113,7 +111,7 @@ def eval_roa_yang(model):
             nn.ReLU(),
             nn.Linear(16, 1),
         )
-        rho = 60.99#72.425
+        rho = 60.99
         upper_limit = torch.tensor([3., 3.])
     elif 'nlc_discrete' in model and model.endswith('pendulum_lyapunov.pth'):
         lyapunov = nn.Sequential(

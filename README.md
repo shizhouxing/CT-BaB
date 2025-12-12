@@ -1,25 +1,27 @@
-CT-BaB: Certified Training with Branch-and-Bound
+CT-BaB: Certified Training with Branch-and-Bound (e.g., for Lyapunov-stable Neural Control)
 ==================
 
 [![Arxiv](https://img.shields.io/badge/arXiv-2411.18235-B31B1B.svg?logo=arxiv)](https://arxiv.org/abs/2411.18235)
 
 CT-BaB is a generally formulated framework of verification-aware neural network
 training (a.k.a. certified training) with **training-time branch-and-bound**.
-It aims to **train verification-friendly neural networks with stronger verifiable guarantees**
-that hold for an entire input region-of-interest.
-As a case study, the framework has been demonstrated on an application of
+It aims to **train verification-friendly neural networks with stronger verifiable guarantees** that hold for an entire input region-of-interest.
+As a case study, we demonstrate this framework on an application of
 learning Lyapunov-stable neural network-based controllers in nonlinear
 dynamical systems, where the controllers can be verified to satisfy the
 Lyapunov asymptotic stability within a region-of-attraction.
-On the 2D quadrotor dynamical system, verification for our model
-is more than 5X faster (i.e., the model is more verification-friendly),
-compared to [the previous state-of-the-art work](https://arxiv.org/pdf/2404.07956),
-while the volume of our region-of-attraction is 16X larger
-(i.e., the model achieves stronger verifiable guarantees).
+
+CT-BaB yields verification-friendly models that can be more efficiently
+verified at test time while achieving stronger verifiable guarantees with larger ROA. On the largest outputfeedback 2D Quadrotor system experimented so far, CT-BaB **reduces verification time by over 11×** relative to the [previous state-of-the-art](https://openreview.net/pdf?id=3xPMW9JURD) baseline while **achieving 164× larger ROA**.
+
+More details in our paper:
+
+[Certified Training with Branch-and-Bound for Lyapunov-stable Neural Control](https://arxiv.org/pdf/2411.18235).
+Zhouxing Shi, Haoyu Li, Cho-Jui Hsieh, and Huan Zhang.
 
 ## Setup
 
-Python 3.11+ is recommended.
+Python 3.12+ is recommended.
 
 Install dependencies:
 ```bash
@@ -29,136 +31,75 @@ git clone --recursive https://github.com/Verified-Intelligence/alpha-beta-CROWN.
 pip install -r requirements.txt
 ```
 
-## Training
+## Usage
 
-Run `train.py` with arguments.
+### Training
 
-### Main arguments
+A configuration file `CONFIG_FILE` and output directory `OUTPUT_DIR` will need to be specified.
+Training arguments are loaded from the configuration file and may be overriden via command line.
+Configuration files for each existing system are provided in [`configs/`](configs/).
+To train a model, run:
+```bash
+python train.py --dir $OUTPUT_DIR --config $CONFIG_FILE
+```
 
-`dir` specifies the directory for the output (checkpoints, etc.).
-
-Problem and data:
-* `dynamics`: name of the dynamical system, imported in [models/control.py](models/control.py).
-* `upper_limit`: a list of values to specify the region-of-interest on each input dimension.
-* `max_init_size`: maximum size of each initial sub-region.
+**Key options:**
+* `dynamics`: Name of the dynamical system (e.g.,
+`pendulum`, `pendulum_small_torque`, `pendulum_output_feedback`,
+`path_tracking`, `path_tracking_small_torque`,
+`cartpole`, `pvtol`,
+`quadrotor2d`, and `quadrotor2d_output_feedback`)
+* `lower_limit`, `upper_limit`: Lists of values to specify the region-of-interest
+* `max_init_size`: Maximum size of each initial sub-region
 
 Modeling:
-* `lyapunov_func`: Type of Lyapunov function
-(`quadratic` denotes quadratic Lyapunov function and `nn` denotes NN Lyapunov function).
-* `lyapunov_R_rows`: If a quadratic Lyapunov is used,
-it specifies the number of rows in the parameter of the quadratic function.
-* `lyapunov_width`: If a NN Lyapunov is used, it specifies the width of the NN.
-* `lyapunov_depth`: If a NN Lyapunov is used, it specifies the depth of the NN.
-* `controller_width`: Width of the controller network.
-* `controller_depth`: Depth of the controller network.
+* `lyapunov_func`: Type of Lyapunov function (`quadratic` or `nn`)
+* `lyapunov_R_rows`: Number of rows in quadratic Lyapunov parameter matrix
+* `lyapunov_width`, `lyapunov_depth`: Width and depth for NN Lyapunov function
+* `controller_width`, `controller_depth`: Width and depth of controller network
 
 Region-of-attraction (ROA):
-* `rho_ratio`: Ratio of sampled data points that are desired to be within ROA
-(for controlling the ROA size).
-* `rho_penalty`: Strength of the regularization for ROA size.
+* `rho_size`: Input size for sampling data points to compute the ROA objective
+* `rho_ratio`: Ratio of sampled data points desired to be within ROA
+* `rho_penalty`: Strength of regularization for ROA size
 
 Training hyperparameters:
-* `batch_size` and `lr`.
+* `batch_size`, `lr`: Batch size and learning rate
+* `steps`: Total training steps
+* `margin`: Margin for the output constraint
 
-### Example
+Checkpointing:
+* `dir`: Output directory for checkpoints and logs
+* `hf`: Optional HuggingFace model hub path for uploading
 
-Here is a example of training on the 2D quadrotor system:
+### Evaluation
+
+The evaluation stage evaluates the trained model on the training domains, exports unverified input subregions, and computes ROA. Suppose `CHECKPOINT_NAME` is the name of the checkpoint you have chosen to evaluate (e.g., `OUTPUT_DIR/1000` for the checkpoint saved at step 1000), run:
 ```bash
-NAME=example_model
-DIR=./$NAME
-python -u train.py --dir $DIR \
---batch_size 30000 --lr 5e-3 \
---dynamics quadrotor2d \
---upper_limit 0.75 0.75 1.57 4 4 3 --max_init_size 0.8 \
---rho_ratio 0.1 --rho_penalty 0.1 \
---lyapunov_func quadratic --lyapunov_R_rows 6 \
---controller_width 8 --controller_depth 2
+python train.py --dir $OUTPUT_DIR --config $CONFIG_FILE \
+    --eval --load $CHECKPOINT_NAME.pt --load_domains $OUTPUT_DIR/domains.pt
 ```
+You may adjust `--batch_size` and `--eval_roa_ticks` for evaluation according to your to fit or maximize the utilization of your GPU memory.
+This command should report the proportion of verified training domains, export those unverified, and report the ROA size (both raw ROA size and the one scaled by the ROI size).
 
-(More examples to be added.)
+### Verification
 
-## Testing (verification)
-
-After a model is trained,
-we use our [α,β-CROWN](https://github.com/Verified-Intelligence/alpha-beta-CROWN)
-toolbox for verification, which is configured to compute verified bounds by
-[auto_LiRPA](https://github.com/Verified-Intelligence/auto_LiRPA)
-enhanced with input-space branch-and-bound.
-You may check the documentation of α,β-CROWN and auto_LiRPA to learn more about
-their usage and background.
-
-### Step 1: Generate specifications for the verification
-
-Specifications are generated in the [VNN-LIB](https://www.vnnlib.org/) format,
-similar to benchmarks in [VNN-COMP](https://sites.google.com/view/vnn2024).
-
-Basic usage:
+Finally, run a complete verifier (α,β-CROWN configured to use auto_LiRPA with massive input-space branch-and-bound) by loading unverified domains.
+A configuration file for the verification will need to be provided, and those we have used for each existing system are provided in [`verification/`](verification/).
+Run:
 ```bash
-python generate_vnnlib.py SPEC_PATH -u UPPER_LIMITS -v VALUE_LEVELSET
+PYTHONPATH=$(pwd) python -u alpha-beta-CROWN/complete_verifier/abcrown.py \
+    --config $VERIFICATION_CONFIG_FILE --load_model $CHECKPOINT_NAME.pt \
+    --csv_name $CHECKPOINT_NAME/specs_unverified/spec.csv \
+    --input_split_presplit_domains $CHECKPOINT_NAME/specs_unverified
 ```
-
-* `SPEC_PATH` is a prefix for the path of specification files.
-* `-u UPPER_LIMITS` is a list of values that specify the region-of-interest,
-similar to that in the training.
-* `-v VALUE_LEVELSET` is for specifying the level set of ROA.
-Since 1.0 is used in training by default,
-we may set a value slightly smaller than 1.0 (e.g., 0.9) for testing.
-
-Example:
-```
-python generate_vnnlib.py specs/quadrotor2d \
--u 0.75 0.75 1.57 4 4 3 -v 0.9
-```
-
-### Step 2: Running verification
-
-Enter α,β-CROWN to run the verification with the specifications we have generated.
-
-Basic usage for running the verification:
-```bash
-export TRAINING_PATH=$(pwd)
-cd alpha-beta-CROWN/complete_verifier
-
-PYTHONPATH=$TRAINING_PATH python -u abcrown.py \
---config YAML_CONFIG_FILE \
---load_model MODEL_FILE \
---csv_name SPEC_PATH.csv \
---batch_size BATCH_SIZE
-```
-
-* `YAML_CONFIG_FILE` is a [YAML configuration file](https://github.com/Verified-Intelligence/alpha-beta-CROWN?tab=readme-ov-file#instructions) required for running α,β-CROWN.
-We have included the configuration files for the systems
-we used in the [verification](./verification) folder.
-Note that if you modify the models (architecture or hyperparameters),
-you may need to change the configuration files as well.
-* `MODEL_FILE` is the checkpoint to be verified.
-* `SPEC_PATH.csv` is a .csv file which lists instances for verification.
-Here `SPEC_PATH` is the same as the one you specify for generating specification files.
-* `BATCH_SIZE` is the batch size for test-time branch-and-bound,
-and it is recommended to use a value as large as possible,
-as long as it fits the GPU memory.
-
-Example:
-```bash
-export TRAINING_PATH=$(pwd)
-cd alpha-beta-CROWN/complete_verifier
-
-PYTHONPATH=$TRAINING_PATH python -u abcrown.py \
---config $TRAINING_PATH/verification/quadrotor2d.yaml \
---load_model $TRAINING_PATH/example_model/10000.pt \
---csv_name $TRAINING_PATH/specs/quadrotor2d.csv \
---batch_size 3000000
-```
-
-Optionally, you may pipe the output of verification to a file
-by appending `| tee LOG_FILE.txt` to the command.
 
 ## Reference
 
 ```bibtex
 @article{shi2024ctbab,
-  title={Certified Training with Branch-and-Bound: A Case Study on Lyapunov-stable Neural Control},
-  author={Shi, Zhouxing and Hsieh, Cho-Jui and Zhang, Huan},
+  title={Certified Training with Branch-and-Bound for Lyapunov-stable Neural Control},
+  author={Shi, Zhouxing and Li, Haoyu and Hsieh, Cho-Jui and Zhang, Huan},
   journal={arXiv preprint arXiv:2411.18235},
   year={2024}
 }

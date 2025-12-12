@@ -1,0 +1,11 @@
+dynamics: pvtol
+
+lower_limit: [-0.75, -0.75, -1.57, -4, -4, -3]
+upper_limit: [0.75, 0.75, 1.57, 4, 4, 3]
+max_init_size: 0.8
+
+controller_depth: 2
+controller_width: 8
+lyapunov_R_rows: 6
+
+rho_ratio: 0.1

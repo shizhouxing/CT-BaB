@@ -6,14 +6,13 @@ from models.lyapunov import QuadraticLyapunov
 from utils import logger
 
 
-plt.rcParams['text.usetex'] = True
+# plt.rcParams['text.usetex'] = True
 plt.rcParams.update({'font.size': 20})
 
 
 def plot_V_heatmap(
-    fig, V, rho, lower_limit, upper_limit, nx, x_boundary=None,
-    V_baseline=None, plot_idx=[0, 1], mode=0.0, V_color="k", V_lqr=None,
-    device=None,
+    fig, V, rho, lower_limit, upper_limit, nx, V_baseline=None, plot_idx=[0, 1],
+    mode=0.0, V_color="k", device=None,
 ):
     x_ticks = torch.linspace(
         lower_limit[plot_idx[0]], upper_limit[plot_idx[0]], 500, device=device
@@ -72,12 +71,26 @@ def plot_V(model, lower_limit, upper_limit, rho, V_baseline=None,
             # for i in range(lower_limit.shape[-1])
             # for j in range(i + 1, lower_limit.shape[-1])
         ]
-    else:
+    elif args.dynamics == 'quadrotor2d_output_feedback':
+        # labels = [
+        #     r"$y$",
+        #     r"$\theta$",
+        #     r"$\dot y$ (m/s)",
+        #     r"$\dot \theta$ (rad/s)",
+        #     r"$e_y$",
+        #     r"$e_\theta$",
+        #     r"$e_{\dot y}$ (m/s)",
+        #     r"$e_{\dot \theta}$ (rad/s)"
+        # ]
+        labels = ['']*8
         plot_idxs = [
-            (i, j, '', '')
-            for i in range(lower_limit.shape[-1])
-            for j in range(i + 1, lower_limit.shape[-1])
+            # (2, 3, labels[2], labels[3]),
+            # (6, 7, labels[6], labels[7]),
+            (i, j, labels[i], labels[j])
+            for i in range(8) for j in range(i + 1, 8)
         ]
+    else:
+        raise NotImplementedError
     for plot_idx in plot_idxs:
         logger.info('Plotting: %s', plot_idx)
         fig = plt.figure()
@@ -92,12 +105,18 @@ def load_V_baseline(args):
     if args.dynamics == 'quadrotor2d':
         checkpoint = torch.load('baselines/models/quadrotor2d_state_feedback.pth')
         lyapunov = QuadraticLyapunov(
-            goal_state=torch.zeros(6), x_dim=6, R_rows=6, R_scale=1.0, eps=0.01,
-            R=checkpoint['state_dict']['lyapunov.R']
+            x_dim=6, R_rows=6, eps=0.01, R=checkpoint['state_dict']['lyapunov.R']
         )
-        return {
-            'V': lyapunov,
-            'rho': 1.3392
-        }
+        rho = 1.3392
+    elif args.dynamics == 'quadrotor2d_output_feedback':
+        checkpoint = torch.load('baselines/models/quadrotor2d_output_feedback.pth')
+        lyapunov = QuadraticLyapunov(
+            x_dim=8, R_rows=8, eps=0.01, R=checkpoint['state_dict']['lyapunov.R']
+        )
+        rho = 0.045
     else:
-        return None
+        raise NotImplementedError
+    return {
+        'V': lyapunov,
+        'rho': rho,
+    }

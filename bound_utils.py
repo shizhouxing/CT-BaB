@@ -1,19 +1,16 @@
 from collections import defaultdict
 import os
-import time
 import torch
-from torch.nn import functional as F
 from auto_LiRPA import BoundedTensor, PerturbationLpNorm
 from auto_LiRPA.bound_ops import *
-from split_utils import bf_split
 
 
 def get_bounds(model, bound_method=None, x=None, x_L=None, x_U=None, C=None,
-               return_A=False, args=None):
+               return_A=False, args=None, constraints=None):
     if bound_method is None:
         bound_method = args.bound_method
     if x_L is not None and x_U is not None:
-        x = BoundedTensor(x_L, PerturbationLpNorm(x_L=x_L, x_U=x_U))
+        x = BoundedTensor(x_L, PerturbationLpNorm(x_L=x_L, x_U=x_U, constraints=constraints))
     if isinstance(x, torch.Tensor):
         x = (x,)
     if return_A:
@@ -27,14 +24,10 @@ def get_bounds(model, bound_method=None, x=None, x_L=None, x_U=None, C=None,
         'return_A': return_A,
         'needed_A_dict': needed_A_dict
     }
-    if bound_method == 'IBP':
-        ret = model.compute_bounds(x=x, method='IBP', **kwargs)
-    elif bound_method == 'CROWN-IBP':
-        ret = model.compute_bounds(x=x, method='crown-ibp', **kwargs)
+    if bound_method in ['IBP', 'CROWN-IBP', 'forward', 'forward+backward', 'alpha-CROWN']:
+        ret = model.compute_bounds(x=x, method=bound_method, **kwargs)
     elif bound_method == 'full-CROWN':
         ret = model.compute_bounds(x=x, method='CROWN', **kwargs)
-    elif bound_method == 'alpha-CROWN':
-        ret = model.compute_bounds(x=x, method='alpha-CROWN', **kwargs)
     elif bound_method == 'CROWN':
         def is_activation(node):
             return (isinstance(node, BoundRelu)
@@ -52,21 +45,10 @@ def get_bounds(model, bound_method=None, x=None, x_L=None, x_U=None, C=None,
                         break
                 if relu_only_in_out:
                     ibp_nodes.append(node.name)
-            elif (args.ibp_for_rx
-                    and isinstance(node, BoundMatMul)
-                    and len(node.output_name) == 2
-                    and is_activation(model[node.output_name[0]])):
-                ibp_nodes.append(node.name)
 
         for node in model.nodes():
             if isinstance(node, BoundLinear) and node.inputs[0].name == '/x_next':
                 node.requires_input_bounds = [0]
-
-        if args.more_crown_for_output_feedback:
-            for node in model.nodes():
-                if (node.perturbed and isinstance(node, BoundLinear)
-                        and isinstance(node.inputs[0], BoundConcat)):
-                    node.requires_input_bounds = [0]
 
         ret = model.compute_bounds(
             x=x, method='crown', ibp_nodes=ibp_nodes, **kwargs)
@@ -89,20 +71,16 @@ def get_bounds(model, bound_method=None, x=None, x_L=None, x_U=None, C=None,
         return ub
 
 
-def get_verified_result(x_L, x_U, model=None, loss_func=None, bound_method=None,
-                        args=None, meter=None):
+def get_verified_result(x_L, x_U, model=None, loss_func=None, bound_method=None, args=None, normalize=True):
     if bound_method is None:
         bound_method = args.bound_method
-
     x_M = (x_L + x_U) / 2
     ptb = PerturbationLpNorm(x_L=x_L, x_U=x_U)
     x = BoundedTensor(x_M, ptb)
-    output_M = model(x) if loss_func.normalize else None
+    output_M = model(x)
 
     ub = get_bounds(model, bound_method=bound_method, args=args)
 
-    ret = loss_func(loss_term='verified', y=ub, y_M=output_M)
-    ret.update({
-        'ub': ub,
-    })
+    ret = loss_func(loss_term='verified', y=ub, y_M=output_M, normalize=normalize)
+    ret.update({'ub': ub})
     return ret

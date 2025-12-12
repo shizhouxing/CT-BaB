@@ -14,7 +14,6 @@ class DiscreteTimeSystem(nn.Module):
         super(DiscreteTimeSystem, self).__init__(*args, **kwargs)
         self.nx = nx
         self.nu = nu
-        pass
 
     def forward(self, x: torch.Tensor, u: torch.Tensor) -> torch.Tensor:
         pass
@@ -34,67 +33,13 @@ class IntegrationMethod(Enum):
 
 
 class FirstOrderDiscreteTimeSystem(DiscreteTimeSystem):
-    """
-    This discrete-time system is constructed by discretizing a continuous time
-    first-order dynamical system in time.
-    """
 
-    def __init__(
-        self,
-        continuous_time_system,
-        dt: float,
-        integration: IntegrationMethod = IntegrationMethod.ExplicitEuler,
-    ):
-        """
-        Args:
-          continuous_time_system: This system has to define a function
-          xdot = f(x, u)
-        """
-        super(FirstOrderDiscreteTimeSystem, self).__init__(
-            continuous_time_system.nx, continuous_time_system.nu
-        )
-        assert callable(getattr(continuous_time_system, "forward"))
-        self.nx = continuous_time_system.nx
-        self.nu = continuous_time_system.nu
-        self.dt = dt
-        self.integration = integration
-        self.continuous_time_system = continuous_time_system
-        self.Ix = torch.eye(self.nx)
-
-    def forward(self, x, u):
-        """
-        Compute x_next for a batch of x and u
-        """
-        assert x.shape[0] == u.shape[0]
-        xdot = self.continuous_time_system.forward(x, u)
-        if self.integration == IntegrationMethod.ExplicitEuler:
-            x_next = x + xdot * self.dt
-        else:
-            raise NotImplementedError
-        return x_next
-
-    @property
-    def x_equilibrium(self):
-        return self.continuous_time_system.x_equilibrium
-
-    @property
-    def u_equilibrium(self):
-        return self.continuous_time_system.u_equilibrium
-
-
-class FirstOrderDiscreteTimeSystem(DiscreteTimeSystem):
-
-    def __init__(
-        self,
-        continuous_time_system,
-        dt: float,
-    ):
+    def __init__(self, continuous_time_system, dt: float):
         super().__init__(continuous_time_system.nx, continuous_time_system.nu)
         self.dt = dt
         self.continuous_time_system = continuous_time_system
 
     def forward(self, x, u):
-        assert x.shape[0] == u.shape[0]
         xdot = self.continuous_time_system.forward(x, u)
         dx = xdot * self.dt
         x = x + dx

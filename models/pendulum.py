@@ -6,7 +6,7 @@ class PendulumDynamics:
     The inverted pendulum, with the upright equilibrium as the state origin.
     """
 
-    def __init__(self, m: float = 1, l: float = 1, beta: float = 1, g: float = 9.81,
+    def __init__(self, m: float = 0.15, l: float = 0.5, beta: float = 0.1, g: float = 9.81,
                  max_u: float = 6.0):
         self.nx = 2
         self.nq = 1
@@ -30,7 +30,6 @@ class PendulumDynamics:
         theta_dot = theta_dot.unsqueeze(-1)
         # Dynamics according to http://underactuated.mit.edu/pend.html
         ml2 = self.m * self.l * self.l
-        d_theta = theta_dot
         d_theta_dot = (
             (-self.beta / ml2) * theta_dot
             + (self.g / self.l) * torch.sin(theta)

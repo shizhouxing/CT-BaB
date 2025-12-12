@@ -1,14 +1,10 @@
 """Utilities."""
-import ast
 import random
 import os
-import copy
 import logging
+import math
 import torch
-import torch.nn as nn
-import torch.optim as optim
 import numpy as np
-from auto_LiRPA import BoundedModule
 from auto_LiRPA.utils import logger
 from models import *  # pylint: disable=wildcard-import,unused-wildcard-import
 
@@ -43,38 +39,15 @@ def load_checkpoint(args, load_path, model, dataset=None, loss_func=None, opt=No
     if opt is not None:
         opt.load_state_dict(checkpoint['optimizer'])
 
-    if dataset is not None:
-        if args.load_domains:
-            path_domains = args.load_domains
-        else:
-            path_domains = '.'.join(load_path.split('.')[:-1]) + '_domains.pt'
-            if not os.path.exists(path_domains):
-                path_domains = None
-        if path_domains:
-            dataset.load_checkpoint(path_domains)
-        else:
-            logger.warning('Domains not loaded')
-    if loss_func is not None:
-        if 'rho' in checkpoint:
-            loss_func.rho = checkpoint['rho']
+    if args.load_domains:
+        dataset.load_checkpoint(args.load_domains)
+    else:
+        logger.warning('Domains not loaded')
+
     return checkpoint.get('epoch', 0), checkpoint['step']
 
 
-def load_checkpoint_controller_only(args, load_path, model):
-    checkpoint = torch.load(load_path)
-    logger.info('Checkpoint loaded from %s', load_path)
-
-    state_dict = checkpoint['state_dict']
-    ret_load = model.load_state_dict(
-        {k: v for k, v in state_dict.items()
-         if k.startswith('controller.')},
-        strict=False
-    )
-    logger.info('Partially loaded the state_dict: %s', ret_load)
-
-
-def save_checkpoint(model, model_bound, opt, dataset, loss_func, epoch, step, dir,
-                    hf, hf_writer=None, save_domains=True):
+def save_checkpoint(model, model_bound, opt, dataset, epoch, step, dir, hf, save_domains=True):
     sync_params(model, model_bound)
     save_path = os.path.join(dir, f'{step}.pt')
     torch.save({
@@ -82,7 +55,6 @@ def save_checkpoint(model, model_bound, opt, dataset, loss_func, epoch, step, di
         'optimizer': opt.state_dict(),
         'step': step,
         'epoch': epoch,
-        'rho': loss_func.rho,
     }, save_path)
     logger.info('Checkpoint saved to %s', save_path)
 
@@ -90,7 +62,6 @@ def save_checkpoint(model, model_bound, opt, dataset, loss_func, epoch, step, di
         try:
             model.save_pretrained(dir)
             model.push_to_hub(hf, private=True)
-            hf_writer.scheduler.trigger()
         except:
             pass
 
@@ -106,10 +77,7 @@ def get_optimizer(model, args):
         logger.info('%s: shape: %s', param[0], param[1].shape)
     params = [p for p in model.parameters() if p.requires_grad]
     if args.opt == 'Adam':
-        opt = torch.optim.Adam(
-            params, lr=args.lr,
-            betas=(args.adam_beta_1, args.adam_beta_2),
-            eps=args.adam_eps, weight_decay=args.wd)
+        opt = torch.optim.Adam(params, lr=args.lr)
     elif args.opt == 'SGD':
         opt = torch.optim.SGD(params, lr=args.lr)
     else:
@@ -118,10 +86,8 @@ def get_optimizer(model, args):
     return opt
 
 
-def write_tensorboard(writer, meter, step, inside_only=False):
+def write_tensorboard(writer, meter, step):
     if writer is None:
-        return
-    if inside_only:
         return
     for k in meter.sum_meter.keys():
         writer.add_scalar(k, meter.avg(k), step)
@@ -136,18 +102,66 @@ def print_selected_meters(meter):
     return ret
 
 
-def sync_params(model_ori, model):
-    """Update the state_dict of model_ori using the state_dict of model."""
+def sync_params(model_ori, model, reverse=False):
+    """Sync parameters between model_ori and bounded model.
 
+    Args:
+        model_ori: Original model
+        model: Bounded model
+        reverse: If False (default), sync from model to model_ori.
+                 If True, sync from model_ori to model.
+    """
     state_dict_loss = model.state_dict()
     state_dict = model_ori.state_dict()
+
     for name in state_dict_loss:
-        v = state_dict_loss[name]
-        assert name.endswith('.param')
-        name_ori = model[name[:-6]].ori_name
+        if name.endswith('.param'):
+            name_ori = model[name[:-6]].ori_name
+        elif name.endswith('.buffer'):
+            name_ori = model[name[:-7]].ori_name
+        else:
+            raise ValueError(f"Unexpected parameter name: {name}")
         assert name_ori in state_dict
-        state_dict[name_ori] = v
-    model_ori.load_state_dict(state_dict)
+
+        if reverse:
+            # Sync from model_ori to model
+            state_dict_loss[name] = state_dict[name_ori]
+        else:
+            # Sync from model to model_ori
+            state_dict[name_ori] = state_dict_loss[name]
+
+    if reverse:
+        model.load_state_dict(state_dict_loss)
+    else:
+        model_ori.load_state_dict(state_dict)
+
+
+def get_lr_scheduler(opt, args, step=0):
+    if args.lr_scheduler == 'multistep':
+        lr_milestones = []
+        for i in range(args.steps // args.lr_decay_interval):
+            lr_milestones.append((i + 1) * args.lr_decay_interval)
+        lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
+            opt, milestones=lr_milestones, gamma=args.lr_decay)
+    elif args.lr_scheduler == 'cosine':
+        num_cycles = 0.5
+        factor_func = lambda s: (
+            (float(s) / float(max(1, args.lr_warmup_steps)))
+            if s < args.lr_warmup_steps
+            else max(0.0, 0.5 * (1.0 + math.cos(
+                math.pi * float(num_cycles) * 2.0
+                * float(s - args.lr_warmup_steps)
+                / float(max(1, args.steps - args.lr_warmup_steps)))))
+        )
+        lr_scheduler = torch.optim.lr_scheduler.LambdaLR(opt, factor_func)
+    else:
+        raise NotImplementedError(f"Unknown lr_scheduler: {args.lr_scheduler}")
+
+    for i in range(step):
+        lr_scheduler.step()
+    logger.info('Learning rate: %s', [p['lr'] for p in opt.param_groups])
+
+    return lr_scheduler
 
 
 @torch.no_grad()

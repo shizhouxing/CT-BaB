@@ -1,0 +1,22 @@
+dynamics: "quadrotor2d_output_feedback"
+
+# Follow Yang et al.
+lower_limit: [-0.1, -0.6283185307179586, -0.2, -0.6283185307179586, -0.05, -0.3141592653589793, -0.1, -0.3141592653589793]
+upper_limit: [0.1, 0.6283185307179586, 0.2, 0.6283185307179586, 0.05, 0.3141592653589793, 0.1, 0.3141592653589793]
+
+max_init_size: 0.2 # Fit 1~2 batches in the beginning
+
+controller_depth: 2
+controller_width: 8
+lyapunov_R_rows: 8
+
+# Tuning may be needed
+loss_observer_weight: 1.0
+rho_ratio: 0.1
+rho_penalty: 100
+rho_size: 0.5
+lyapunov_x_scale: 100   # scaling may be needed if the box is relatively small
+
+# Probably no tuning needed
+margin: 1e-4
+split_start_steps: 500

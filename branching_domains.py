@@ -17,7 +17,7 @@
 from typing import Union
 import torch
 from torch import Tensor
-from typing import Union, Tuple
+from typing import Union
 from tensor_storage import TensorStorage
 
 
@@ -42,19 +42,9 @@ class UnsortedInputDomainList:
         return self.dm_l.num_used
 
     def __getitem__(self, idx):
-        return (
-            self.lb._storage[idx],
-            self.dm_l._storage[idx],
-            self.dm_u._storage[idx],
-        )
+        return (self.lb._storage[idx], self.dm_l._storage[idx], self.dm_u._storage[idx])
 
-    def add(
-        self,
-        lb: Tensor,
-        dm_l: Tensor,
-        dm_u: Tensor,
-        split_idx: Union[Tensor, None] = None,
-    ) -> None:
+    def add(self, lb: Tensor, dm_l: Tensor, dm_u: Tensor, split_idx: Union[Tensor, None] = None) -> None:
         # check shape correctness
         batch = len(lb)
         if batch == 0:

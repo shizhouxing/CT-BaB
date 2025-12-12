@@ -60,11 +60,7 @@ class Quadrotor2DLidarDynamics:
     2D Quadrotor dynamics, based on https://github.com/StanfordASL/neural-network-lyapunov/blob/master/neural_network_lyapunov/examples/quadrotor2d/quadrotor_2d.py
     """
 
-    def __init__(
-        self, length=0.25, mass=0.486, inertia=0.00383, gravity=9.81, b=0,
-        *args,
-        **kwargs
-    ):
+    def __init__(self, length=0.25, mass=0.486, inertia=0.00383, gravity=9.81, *args, **kwargs):
         self.nx = 4
         self.nq = 2
         self.nu = 2

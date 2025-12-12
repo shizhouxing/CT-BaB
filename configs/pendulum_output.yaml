@@ -1,0 +1,19 @@
+dynamics: pendulum_output_feedback
+
+lower_limit: [-2.19911486, -2.19911486, -0.54977871, -0.54977871]
+upper_limit: [2.19911486, 2.19911486, 0.54977871, 0.54977871]
+max_init_size: 0.1
+kappa: 0.0001
+
+controller_depth: 4
+controller_width: 8
+lyapunov_R_rows: 4
+lyapunov_eps: 0.01
+observer_depth: 3
+
+loss_observer_weight: 1.0
+rho_ratio: 0.6
+rho_penalty: 1.0
+margin: 1e-4
+
+save_interval: 50

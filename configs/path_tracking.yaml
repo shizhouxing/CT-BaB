@@ -1,0 +1,22 @@
+dynamics: path_tracking
+
+lower_limit: [-3, -3]
+upper_limit: [3, 3]
+max_init_size: 0.03
+kappa: 0.001
+
+controller_depth: 4
+controller_width: 8
+lyapunov_R_rows: 3
+lyapunov_func: nn
+lyapunov_psd_form: L1
+lyapunov_act: leaky_relu
+lyapunov_depth: 4
+lyapunov_width: [16, 16, 8]
+lyapunov_eps: 0.01
+
+rho_ratio: 0.6
+rho_penalty: 100.0
+margin: 1e-4
+
+save_interval: 50
