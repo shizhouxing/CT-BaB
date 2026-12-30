@@ -13,6 +13,7 @@ lyapunov_R_rows: 8
 # Tuning may be needed
 loss_observer_weight: 1.0
 rho_ratio: 0.1
+eval_rho_scale: 0.95
 rho_penalty: 100
 rho_size: 0.5
 lyapunov_x_scale: 100   # scaling may be needed if the box is relatively small

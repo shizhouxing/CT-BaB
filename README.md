@@ -12,12 +12,13 @@ dynamical systems, where the controllers can be verified to satisfy the
 Lyapunov asymptotic stability within a region-of-attraction.
 
 CT-BaB yields verification-friendly models that can be more efficiently
-verified at test time while achieving stronger verifiable guarantees with larger ROA. On the largest outputfeedback 2D Quadrotor system experimented so far, CT-BaB **reduces verification time by over 11×** relative to the [previous state-of-the-art](https://openreview.net/pdf?id=3xPMW9JURD) baseline while **achieving 164× larger ROA**.
+verified at test time while achieving stronger verifiable guarantees with larger ROA. On the largest outputfeedback 2D Quadrotor system experimented so far, CT-BaB **reduces verification time by over 13×** relative to the [previous state-of-the-art](https://openreview.net/pdf?id=3xPMW9JURD) baseline while **achieving 138× larger ROA**.
 
 More details in our paper:
 
 [Certified Training with Branch-and-Bound for Lyapunov-stable Neural Control](https://arxiv.org/pdf/2411.18235).
 Zhouxing Shi, Haoyu Li, Cho-Jui Hsieh, and Huan Zhang.
+Learning for Dynamics and Control (L4DC), 2026.
 
 ## Setup
 
@@ -80,6 +81,7 @@ python train.py --dir $OUTPUT_DIR --config $CONFIG_FILE \
     --eval --load $CHECKPOINT_NAME.pt --load_domains $OUTPUT_DIR/domains.pt
 ```
 You may adjust `--batch_size` and `--eval_roa_ticks` for evaluation according to your to fit or maximize the utilization of your GPU memory.
+Use `eval_rho_scale` to scale `rho` for verification, ROA estimation, and plotting.
 This command should report the proportion of verified training domains, export those unverified, and report the ROA size (both raw ROA size and the one scaled by the ROI size).
 
 ### Verification
@@ -97,10 +99,16 @@ PYTHONPATH=$(pwd) python -u alpha-beta-CROWN/complete_verifier/abcrown.py \
 ## Reference
 
 ```bibtex
-@article{shi2024ctbab,
+@InProceedings{shi2026certified,
   title={Certified Training with Branch-and-Bound for Lyapunov-stable Neural Control},
   author={Shi, Zhouxing and Li, Haoyu and Hsieh, Cho-Jui and Zhang, Huan},
-  journal={arXiv preprint arXiv:2411.18235},
-  year={2024}
+  booktitle={Proceedings of The 8th Annual Learning for Dynamics and Control Conference},
+  pages={788--808},
+  year={2026},
+  editor={Sukhatme, Gaurav and Lindemann, Lars and Tu, Stephen and Wierman, Adam and Atanasov, Nikolay},
+  volume={331},
+  series={Proceedings of Machine Learning Research},
+  month={17--19 Jun},
+  publisher={PMLR}
 }
 ```

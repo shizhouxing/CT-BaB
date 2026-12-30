@@ -16,6 +16,7 @@ lyapunov_width: [16, 16, 8]
 lyapunov_eps: 0.01
 
 rho_ratio: 0.9
+eval_rho_scale: 1.0
 rho_penalty: 1.0
 
 save_interval: 50

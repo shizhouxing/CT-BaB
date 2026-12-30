@@ -105,6 +105,9 @@ def parse_args():
 
     # Evaluation
     parser.add_argument('--eval', action='store_true')
+    parser.add_argument('--eval_rho_scale', type=float, default=0.9,
+                        help='Test-time sublevel-set threshold as a fraction of rho, '
+                             'used for verification specs, ROA estimation, and plots (0 < scale <= 1).')
     parser.add_argument('--eval_roa_ticks', type=int)
     parser.add_argument('--unverified_domain_batch_size', type=int, default=100000,
                         help='Number of unverified domains per batch file')
@@ -123,5 +126,7 @@ def parse_args():
 
     # Parse again with config defaults applied
     args = parser.parse_args()
+    if not 0 < args.eval_rho_scale <= 1:
+        parser.error('--eval_rho_scale must satisfy 0 < scale <= 1')
 
     return args

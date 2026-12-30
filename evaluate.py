@@ -20,6 +20,9 @@ def check_not_verified(ub, args):
 
 
 def evaluate(model_ori, model, loss_func, args, dataset=None):
+    eval_rho = args.rho * args.eval_rho_scale
+    print(f"Evaluation sublevel-set threshold: {eval_rho} "
+          f"(rho={args.rho}, eval_rho_scale={args.eval_rho_scale})")
     model.eval()
     model_ori.eval()
     domains = torch.load(os.path.join(os.path.dirname(args.load), "domains.pt"))
@@ -30,6 +33,7 @@ def evaluate(model_ori, model, loss_func, args, dataset=None):
         x_L = dm_lb[k:k+args.batch_size].to(args.device)
         x_U = dm_ub[k:k+args.batch_size].to(args.device)
         ub = get_bounds(model, x_L=x_L, x_U=x_U, bound_method="full-CROWN", args=args)
+        # Prefilter at training rho; certified boxes remain valid for a smaller eval_rho.
         not_verified = check_not_verified(ub, args)
 
         x_L = x_L[not_verified]
@@ -59,7 +63,7 @@ def evaluate(model_ori, model, loss_func, args, dataset=None):
     x_U = loss_func.valid_upper / args.scale_input
     generate_instances(
         x_L.unsqueeze(0), x_U.unsqueeze(0),
-        x_L, x_U, args.rho * 0.9, tolerance=1e-6,
+        x_L, x_U, eval_rho, tolerance=1e-6,
         output_path=os.path.join(output_single, "spec"),
     )
 
@@ -77,13 +81,9 @@ def evaluate(model_ori, model, loss_func, args, dataset=None):
     generate_instances(
         x_L.expand(num_batches, -1),
         x_U.expand(num_batches, -1),
-        x_L, x_U, args.rho * 0.9, tolerance=1e-6,
+        x_L, x_U, eval_rho, tolerance=1e-6,
         output_path=os.path.join(output_batched, "spec"),
     )
-
-
-
-
 
     # Evaluate ROA if eval_roa_ticks is set
     if args.eval_roa_ticks:
@@ -91,7 +91,7 @@ def evaluate(model_ori, model, loss_func, args, dataset=None):
         roa_value = eval_roa(
             model_ori.lyapunov,
             dataset.lower_limit, dataset.upper_limit, dataset.hole_lower, dataset.hole_upper,
-            rho=args.rho, scale_input=args.scale_input, num_ticks=args.eval_roa_ticks
+            rho=eval_rho, scale_input=args.scale_input, num_ticks=args.eval_roa_ticks
         )
 
         # Save ROA result to roa.txt in checkpoint folder

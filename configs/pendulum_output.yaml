@@ -13,6 +13,7 @@ observer_depth: 3
 
 loss_observer_weight: 1.0
 rho_ratio: 0.6
+eval_rho_scale: 0.9
 rho_penalty: 1.0
 margin: 1e-4
 

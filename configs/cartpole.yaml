@@ -9,3 +9,4 @@ controller_width: 8
 lyapunov_R_rows: 6
 
 rho_ratio: 0.1
+eval_rho_scale: 1.0

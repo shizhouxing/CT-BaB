@@ -275,7 +275,7 @@ def main(args):
 
     if args.plot:
         V_baseline = load_V_baseline(args=args)
-        plot_V(model=model_ori, rho=args.rho, V_baseline=V_baseline,
+        plot_V(model=model_ori, rho=args.rho * args.eval_rho_scale, V_baseline=V_baseline,
                lower_limit=dataset.lower_limit, upper_limit=dataset.upper_limit,
                save_path=args.dir, args=args)
         exit(0)
